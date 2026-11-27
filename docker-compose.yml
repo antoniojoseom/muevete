@@ -1,0 +1,27 @@
+# ==============================================================================
+# ARCHIVO: docker-compose.yml
+# QUÉ HACE: Levanta y configura el contenedor Docker de PostgreSQL (puerto 5432)
+#           con un volumen persistente para que los datos sobrevivan a reinicios.
+# COMUNICACIÓN: Expone el puerto TCP 5432 al host para que database.py se conecte
+#               y backup_sync.py ejecute pg_dump sobre el contenedor.
+# ==============================================================================
+
+# Los datos se guardan en un volumen de Docker independiente del contenedor
+# para que no se pierdan al parar o recrear el contenedor.
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: muevete_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password123}
+      POSTGRES_DB: ${POSTGRES_DB:-muevete_db}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
