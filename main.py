@@ -22,10 +22,13 @@ import models
 import schemas
 from backup_sync import programar_respaldo_tras_cambio
 from database import engine, get_db
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # --- CONFIGURACIÓN DE SEGURIDAD (JWT & BCRYPT) ---
-# Si no hay SECRET_KEY fija en entorno, se genera una nueva al arrancar el servidor:
-# así, al reiniciar uvicorn, los tokens anteriores dejan de ser válidos y se pide login.
+# Carga SECRET_KEY desde el entorno (.env); si no está definida, genera una clave
+# aleatoria al arrancar el servidor (lo que invalidaría tokens previos al reiniciar).
 SECRET_KEY = os.getenv("SECRET_KEY") or secrets.token_urlsafe(32)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
@@ -163,6 +166,25 @@ def crear_cliente(
     return nuevo_cliente
 
 
+@app.post("/clientes/nuevo-ciclo-mensual")
+def iniciar_ciclo_mensual(
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: models.UsuarioModel = Depends(get_current_user),
+):
+    actualizados = (
+        db.query(models.ClienteModel)
+        .filter(models.ClienteModel.estado == "activo")
+        .update({"estado": "no_abonado"}, synchronize_session=False)
+    )
+    db.commit()
+    background_tasks.add_task(programar_respaldo_tras_cambio)
+    return {
+        "mensaje": f"Ciclo mensual iniciado: {actualizados} socios pasaron a no abonado.",
+        "actualizados": actualizados,
+    }
+
+
 @app.put("/clientes/{id_cliente}", response_model=schemas.ClienteResponse)
 def editar_cliente(
     id_cliente: int,
@@ -193,18 +215,26 @@ def editar_cliente(
 @app.patch("/clientes/{id_cliente}/estado", response_model=schemas.ClienteResponse)
 def cambiar_estado_cliente(
     id_cliente: int,
-    estado: str,
+    payload: schemas.ActualizarEstadoCliente,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: models.UsuarioModel = Depends(get_current_user),
 ):
-    cliente = db.query(models.ClienteModel).filter(models.ClienteModel.id_cliente == id_cliente).first()
+    cliente = (
+        db.query(models.ClienteModel)
+        .filter(models.ClienteModel.id_cliente == id_cliente)
+        .first()
+    )
     if not cliente:
         raise HTTPException(status_code=404, detail="Cliente no encontrado.")
 
-    cliente.estado = estado
-    if estado == "baja_definitiva" and not cliente.fecha_baja:
-        cliente.fecha_baja = datetime.now().strftime("%Y-%m-%d")
+    cliente.estado = payload.estado
+
+    if payload.estado == "baja":
+        if not cliente.fecha_baja:
+            cliente.fecha_baja = datetime.now().strftime("%Y-%m-%d")
+    else:
+        cliente.fecha_baja = None
 
     db.commit()
     db.refresh(cliente)
@@ -228,7 +258,7 @@ def eliminar_cliente(
             status_code=400,
             detail=(
                 f"El cliente '{cliente.nombre_apellidos}' tiene ingresos registrados y no se puede "
-                "eliminar por motivos contables. Cambie su estado a 'baja_definitiva'."
+                "eliminar por motivos contables. Cambie su estado a 'baja'."
             ),
         )
 
@@ -259,6 +289,8 @@ def registrar_ingreso(
         cliente = db.query(models.ClienteModel).filter(models.ClienteModel.id_cliente == ingreso.id_cliente).first()
         if not cliente:
             raise HTTPException(status_code=404, detail="El cliente indicado no existe.")
+        cliente.estado = "activo"
+        cliente.fecha_baja = None
 
     nuevo_ingreso = models.IngresoModel(
         id_cliente=ingreso.id_cliente,

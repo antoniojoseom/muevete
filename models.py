@@ -22,10 +22,10 @@ class ClienteModel(Base):
     telefono_secundario = Column(String)
     correo = Column(String)
     direccion = Column(String)
+    estado = Column(String, default="activo", nullable=False)  # 'activo' | 'no_abonado' | 'baja'
     fecha_inscripcion = Column(String)  # Formato: "YYYY-MM-DD"
     fecha_baja = Column(String, nullable=True)  # Formato: "YYYY-MM-DD"
     observaciones = Column(Text, nullable=True)
-    estado = Column(String, default="activo")  # activo, baja_temporal, baja_definitiva
 
     ingresos = relationship("IngresoModel", back_populates="cliente")
 
@@ -34,17 +34,13 @@ class IngresoModel(Base):
     __tablename__ = "ingresos"
 
     id_ingreso = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    # Puede ser null por si el ingreso viene de un evento externo sin un socio fijo
     id_cliente = Column(Integer, ForeignKey("clientes.id_cliente"), nullable=True)
 
     fecha = Column(String, nullable=False)  # Formato: "YYYY-MM-DD"
     mes_correspondiente = Column(String, nullable=False)  # Formato: "YYYY-MM"
-    concepto = Column(String, nullable=False)  # Ej: "Cuota mensual" o "Entrada Torneo Pádel"
-
-    # Guardado directamente para mostrarlo fácil si es ingreso puntual o de socio
+    concepto = Column(String, nullable=False)
     nombre_persona = Column(String, nullable=False)
-
-    metodo_pago = Column(String, nullable=False)  # bizum, tarjeta, transferencia, efectivo, bono
+    metodo_pago = Column(String, nullable=False)
     cantidad_total = Column(Float, nullable=False)
 
     cliente = relationship("ClienteModel", back_populates="ingresos")
@@ -58,7 +54,7 @@ class GastoModel(Base):
     mes_correspondiente = Column(String, nullable=False)  # Formato: "YYYY-MM"
     descripcion = Column(String, nullable=False)
     cantidad_total = Column(Float, nullable=False)
-    metodo_pago = Column(String, nullable=False)  # bizum, tarjeta, transferencia, efectivo
+    metodo_pago = Column(String, nullable=False)
 
 
 class UsuarioModel(Base):

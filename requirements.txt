@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+SQLAlchemy
+psycopg2-binary
+pydantic
+python-jose
+passlib
+bcrypt==3.2.2
+python-dotenv
+python-multipart
+openpyxl
+google-api-python-client
+google-auth
+google-auth-oauthlib
+pytest

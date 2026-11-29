@@ -6,7 +6,7 @@
 #               HTTP de main.py y el frontend en React.
 # ==============================================================================
 
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict
 
 
@@ -21,7 +21,7 @@ class ClienteCreate(BaseModel):
     fecha_inscripcion: Optional[str] = None
     fecha_baja: Optional[str] = None
     observaciones: Optional[str] = None
-    estado: Optional[str] = "activo"  # 'activo', 'baja_temporal', 'baja_definitiva'
+    estado: Optional[Literal["activo", "no_abonado", "baja"]] = "activo"
 
 
 class ClienteUpdate(BaseModel):
@@ -34,7 +34,11 @@ class ClienteUpdate(BaseModel):
     fecha_inscripcion: Optional[str] = None
     fecha_baja: Optional[str] = None
     observaciones: Optional[str] = None
-    estado: Optional[str] = None
+    estado: Optional[Literal["activo", "no_abonado", "baja"]] = None
+
+
+class ActualizarEstadoCliente(BaseModel):
+    estado: Literal["activo", "no_abonado", "baja"]
 
 
 class ClienteResponse(BaseModel):
@@ -55,12 +59,12 @@ class ClienteResponse(BaseModel):
 
 # --- INGRESOS ---
 class IngresoCreate(BaseModel):
-    id_cliente: Optional[int] = None  # Opcional por si es un ingreso externo/evento
-    fecha: str  # "YYYY-MM-DD"
-    mes_correspondiente: str  # "YYYY-MM"
-    concepto: str  # Ej: "Cuota mensual" o "Inscripción Torneo"
+    id_cliente: Optional[int] = None
+    fecha: str
+    mes_correspondiente: str
+    concepto: str
     nombre_persona: str
-    metodo_pago: str  # bizum, tarjeta, transferencia, efectivo, bono
+    metodo_pago: str
     cantidad_total: float
 
 
@@ -89,11 +93,11 @@ class IngresoResponse(BaseModel):
 
 # --- GASTOS ---
 class GastoCreate(BaseModel):
-    fecha: str  # "YYYY-MM-DD"
-    mes_correspondiente: str  # "YYYY-MM"
+    fecha: str
+    mes_correspondiente: str
     descripcion: str
     cantidad_total: float
-    metodo_pago: str  # bizum, tarjeta, transferencia, efectivo
+    metodo_pago: str
 
 
 class GastoUpdate(BaseModel):
